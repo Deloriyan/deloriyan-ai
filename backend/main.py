@@ -1,8 +1,8 @@
-from fastapi import FastAPI
+import os
+
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
-import requests
 
 app = FastAPI(title="Deloriyan AI")
 
@@ -13,53 +13,40 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Настройки будущего AI-провайдера
+AI_PROVIDER = os.getenv("AI_PROVIDER", "")
+AI_API_KEY = os.getenv("AI_API_KEY", "")
+AI_MODEL = os.getenv("AI_MODEL", "")
+
+
 class ChatRequest(BaseModel):
     message: str
     history: list = []
 
+
 @app.get("/")
 def home():
-    return {"status": "Deloriyan AI is running"}
+    return {
+        "status": "online",
+        "name": "Deloriyan AI"
+    }
+
+
+@app.get("/health")
+def health():
+    return {"status": "healthy"}
+
 
 @app.post("/chat")
 def chat(data: ChatRequest):
-    messages = [
-        {
-            "role": "system",
-            "content": """
-            Ты — Deloriyan, интеллектуальный ИИ-ассистент.
-            Твоё имя — Deloriyan.
-            Не представляйся как Qwen или Alibaba.
-            Ты дружелюбный, умный и полезный помощник.
-            Всегда отвечай на языке пользователя.
-            """
-        }
-    ] + data.history + [
-        {"role": "user", "content": data.message}
-    ]
+    if not AI_PROVIDER or not AI_API_KEY or not AI_MODEL:
+        raise HTTPException(
+            status_code=503,
+            detail="AI provider is not configured yet."
+        )
 
-    response = requests.post(
-        "http://localhost:11434/api/chat",
-        json={
-            "model": "qwen3:14b",
-            "messages": messages,
-            "stream": True
-        },
-        stream=True,
-        timeout=300
-    )
-
-    response.raise_for_status()
-
-    def generate():
-        try:
-            for line in response.iter_lines():
-                if line:
-                    yield line + b"\n"
-        finally:
-            response.close()
-
-    return StreamingResponse(
-        generate(),
-        media_type="application/x-ndjson"
+    # Здесь позже подключим API выбранного провайдера.
+    raise HTTPException(
+        status_code=501,
+        detail="AI provider adapter is not implemented yet."
     )
